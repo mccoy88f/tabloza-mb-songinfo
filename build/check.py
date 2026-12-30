@@ -17,7 +17,7 @@ def norm(s):
 
 def find(title, artist):
     return db.execute(
-        "select s.y,s.rg,s.len,s.countries from nm join song s on s.aid=nm.aid and s.tk=? where nm.k=? order by nm.p,s.n desc limit 1",
+        "select s.y,s.rg,s.len,s.countries,s.mbid from nm join song s on s.aid=nm.aid and s.tk=? where nm.k=? order by nm.p,s.n desc limit 1",
         (norm(title), " ".join(sorted(norm(artist).split()))),
     ).fetchone()
 
@@ -64,9 +64,10 @@ print("opere diverse dall'originale:", wrong or "nessuna")
 country = sum(h is not None and h[3] is not None for _, h in hits)
 caruso = find("Caruso", "Lucio Dalla")
 print("nazioni di Caruso:", caruso and caruso[3])
+mbid = sum(h is not None and h[4] is not None and len(h[4]) == 16 for _, h in hits)
 total, rows = len(songs), int(info["songs"])
 before = json.load(open(old))["songs"] if os.path.exists(old) else 0
-print(f"trovati {found}/{total}, anno entro un anno {year}, con codice della copertina {cover}, durata {length}, nazioni {country}, brani {rows} (prima {before})")
+print(f"trovati {found}/{total}, anno entro un anno {year}, con codice della copertina {cover}, durata {length}, nazioni {country}, codice del brano {mbid}, brani {rows} (prima {before})")
 problems = [
     text
     for bad, text in [
@@ -75,6 +76,7 @@ problems = [
         (cover < total * 0.97, "troppi brani senza codice della copertina"),
         (length < total * 0.9, "durate mancanti o sbagliate"),
         (country < total * 0.95 or not (caruso and caruso[3] or "").startswith("IT"), "nazioni mancanti o sbagliate"),
+        (mbid < total * 0.97, "troppi brani senza codice MusicBrainz"),
         (len(wrong) > 2, "lingua o autori presi dall'opera sbagliata"),
         (rows < max(before * 0.95, 30_000_000), "troppo pochi brani"),
         (db.execute("pragma quick_check").fetchone()[0] != "ok", "file rovinato"),

@@ -18,7 +18,7 @@ con data dei dati, dimensioni e impronte SHA-256. Ogni versione ha per nome la d
 |---|---|
 | `info` | `key`, `value`: formato, data dei dati, numero di brani |
 | `nm` | `k` nome dell'artista pulito, con le parole in ordine alfabetico; `aid` artista; `p` 0 = nome, 1 = nome alternativo |
-| `song` | `aid`, `tk` titolo pulito, `title`, `ac` nome da mostrare, `y` anno, `rg` `rg2` `rg3` dischi per la copertina, `work`, `n` numero di pubblicazioni, `len` durata in secondi della versione più pubblicata (dai dati del 30/12/2026) |
+| `song` | `aid`, `tk` titolo pulito, `title`, `ac` nome da mostrare, `y` anno, `rg` `rg2` `rg3` dischi per la copertina, `work`, `n` numero di pubblicazioni, `len` durata in secondi della versione più pubblicata (dai dati del 30/12/2026), `countries` nazioni delle edizioni («IT,ES»), `mbid` codice MusicBrainz della registrazione più pubblicata (UUID, 16 byte; solo brani con `n` ≥ 2) |
 | `ac` | `id`, `name`: artista come scritto sul disco |
 | `rg` | `id`, `gid`: codice del disco (UUID, 16 byte) |
 | `work` | `id`, `authors`, `langs` |
