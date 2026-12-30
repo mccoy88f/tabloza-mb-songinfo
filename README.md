@@ -10,7 +10,7 @@ Cover Art Archive release-group ids.*
 ## Scaricare
 
 Nella pagina [Releases](../../releases/latest): `songinfo.sqlite.zst` (circa 1,1 GB, 3,1 GB aperto con `zstd -d`) e `manifest.json`,
-con data dei dati, dimensioni e impronte SHA-256.
+con data dei dati, dimensioni e impronte SHA-256. Ogni versione ha per nome la data dei dati di MusicBrainz, per esempio `2026-12-29`.
 
 ## Contenuto
 

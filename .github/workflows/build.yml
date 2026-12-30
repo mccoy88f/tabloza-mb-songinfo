@@ -4,12 +4,6 @@ on:
   schedule:
     - cron: "23 1 1 * *" # il giorno 1 di ogni mese, di notte
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Versione, per esempio v1.0 (vuota: la successiva)"
-        required: false
-  push:
-    tags: ["v[1-9]*"] # una versione decisa a mano: basta creare l'etichetta
 
 concurrency:
   group: build
@@ -34,30 +28,30 @@ jobs:
           ref: main
 
       - name: Versione e programmi
-        env:
-          ASKED: ${{ inputs.version || (github.ref_type == 'tag' && github.ref_name) || '' }}
+        id: start
         run: |
-          version=$ASKED
-          if [ -z "$version" ]; then
-            last=$(gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^v1\.[0-9]+$' | sort -V | tail -1 || true)
-            version=v1.0
-            if [ -n "$last" ]; then version=v1.$(( ${last#v1.} + 1 )); fi
-          fi
-          [[ $version =~ ^v[0-9]+\.[0-9]+$ ]] || { echo "Versione non valida"; exit 1; }
-          if gh release view "$version" >/dev/null 2>&1; then echo "$version esiste già"; exit 1; fi
+          # La versione è la data dei dati di MusicBrainz, per esempio 2026-12-29
+          dump=$(curl -fsS --retry 5 --retry-all-errors https://data.metabrainz.org/pub/musicbrainz/data/fullexport/LATEST)
+          [[ $dump =~ ^([0-9]{4})([0-9]{2})([0-9]{2})-[0-9]{6}$ ]] || { echo "Nome dell'archivio inatteso"; exit 1; }
+          version=${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}
+          if gh release view "$version" >/dev/null 2>&1; then echo "$version è già pubblicata: niente da fare"; exit 0; fi
+          echo "new=yes" >> "$GITHUB_OUTPUT"
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "DUMP=$(curl -fsS --retry 5 --retry-all-errors https://data.metabrainz.org/pub/musicbrainz/data/fullexport/LATEST)" >> "$GITHUB_ENV"
+          echo "DUMP=$dump" >> "$GITHUB_ENV"
           sudo apt-get update -q && sudo apt-get install -yq lbzip2 zstd
           python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q -r build/requirements.txt
           mkdir "$WORK"; df -h /
 
       - name: Scarica e tieni solo le colonne utili
+        if: steps.start.outputs.new == 'yes'
         run: build/fetch.py "$DUMP" mbdump.tar.bz2 | build/extract.sh
 
       - name: Costruisci
+        if: steps.start.outputs.new == 'yes'
         run: MEMORY=8GB THREADS=4 "$RUNNER_TEMP/venv/bin/python" build/build.py "$PWD/songinfo.sqlite" "$DUMP"
 
       - name: Comprimi e controlla
+        if: steps.start.outputs.new == 'yes'
         run: |
           rm -rf "$WORK"
           zstd -q -T0 -10 songinfo.sqlite -o songinfo.sqlite.zst
@@ -65,15 +59,19 @@ jobs:
           mv "$RUNNER_TEMP/manifest.json" manifest.json
 
       - name: Pubblica
+        if: steps.start.outputs.new == 'yes'
         run: |
           printf 'Dati MusicBrainz del %s, %s brani. Licenza CC0 1.0.\n' "$(jq -r .dataDate manifest.json)" "$(jq -r .songs manifest.json)" > notes.md
           gh release create "$VERSION" songinfo.sqlite.zst manifest.json --target "$(git rev-parse HEAD)" --title "$VERSION" --notes-file notes.md --latest
 
       - name: Salva il manifest e tieni le ultime 3 versioni
+        if: steps.start.outputs.new == 'yes'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add manifest.json
-          git commit -m "Archivio $VERSION" && git push origin HEAD:main
-          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[3:][].tagName' |
+          git commit -m "Archivio $VERSION"
+          git pull -q --rebase origin main
+          git push origin HEAD:main
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort -r | tail -n +4 |
             while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
