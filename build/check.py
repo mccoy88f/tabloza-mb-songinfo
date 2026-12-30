@@ -22,6 +22,27 @@ def find(title, artist):
     ).fetchone()
 
 
+# brani con più opere collegate (originale, traduzione, adattamento): lingua e un autore dell'originale
+WORKS = [
+    ("Caruso", "Lucio Dalla", "it", "Lucio Dalla"),
+    ("Senza una donna", "Zucchero", "it", "Zucchero"),
+    ("Mamma Maria", "Ricchi e Poveri", "it", "Cristiano Minellono"),
+    ("Diamante", "Zucchero", "it", "Zucchero"),
+    ("Bohemian Rhapsody", "Queen", "en", "Freddie Mercury"),
+    ("La solitudine", "Laura Pausini", "it", "Federico Cavalli"),
+    ("Azzurro", "Adriano Celentano", "it", "Paolo Conte"),
+    ("My Way", "Frank Sinatra", "en", "Paul Anka"),
+]
+
+
+def work(title, artist):
+    row = db.execute(
+        "select w.langs,w.authors from nm join song s on s.aid=nm.aid and s.tk=? left join work w on w.id=s.work where nm.k=? order by nm.p,s.n desc limit 1",
+        (norm(title), " ".join(sorted(norm(artist).split()))),
+    ).fetchone()
+    return row or (None, None)
+
+
 def sha256(file):
     with open(file, "rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
@@ -34,6 +55,12 @@ found = sum(h is not None for _, h in hits)
 year = sum(h is not None and h[0] is not None and abs(h[0] - int(s[2])) <= 1 for s, h in hits)
 cover = sum(h is not None and h[1] is not None for _, h in hits)
 length = sum(h is not None and h[2] is not None and 60 <= h[2] <= 900 for _, h in hits)
+wrong = []
+for title, artist, lang, author in WORKS:
+    langs, authors = work(title, artist)
+    if lang not in (langs or "").split(",") or author not in (authors or ""):
+        wrong.append(f"{title}: {langs}, {authors}")
+print("opere diverse dall'originale:", wrong or "nessuna")
 total, rows = len(songs), int(info["songs"])
 before = json.load(open(old))["songs"] if os.path.exists(old) else 0
 print(f"trovati {found}/{total}, anno entro un anno {year}, con codice della copertina {cover}, durata {length}, brani {rows} (prima {before})")
@@ -44,6 +71,7 @@ problems = [
         (year < total * 0.93, "troppi anni sbagliati"),
         (cover < total * 0.97, "troppi brani senza codice della copertina"),
         (length < total * 0.9, "durate mancanti o sbagliate"),
+        (len(wrong) > 2, "lingua o autori presi dall'opera sbagliata"),
         (rows < max(before * 0.95, 30_000_000), "troppo pochi brani"),
         (db.execute("pragma quick_check").fetchone()[0] != "ok", "file rovinato"),
         (os.path.getsize(packed) >= 2 << 30, "file oltre il limite di 2 GB di una release"),
