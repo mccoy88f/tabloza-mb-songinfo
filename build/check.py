@@ -17,7 +17,7 @@ def norm(s):
 
 def find(title, artist):
     return db.execute(
-        "select s.y,s.rg,s.len from nm join song s on s.aid=nm.aid and s.tk=? where nm.k=? order by nm.p,s.n desc limit 1",
+        "select s.y,s.rg,s.len,s.countries from nm join song s on s.aid=nm.aid and s.tk=? where nm.k=? order by nm.p,s.n desc limit 1",
         (norm(title), " ".join(sorted(norm(artist).split()))),
     ).fetchone()
 
@@ -61,9 +61,12 @@ for title, artist, lang, author in WORKS:
     if lang not in (langs or "").split(",") or author not in (authors or ""):
         wrong.append(f"{title}: {langs}, {authors}")
 print("opere diverse dall'originale:", wrong or "nessuna")
+country = sum(h is not None and h[3] is not None for _, h in hits)
+caruso = find("Caruso", "Lucio Dalla")
+print("nazioni di Caruso:", caruso and caruso[3])
 total, rows = len(songs), int(info["songs"])
 before = json.load(open(old))["songs"] if os.path.exists(old) else 0
-print(f"trovati {found}/{total}, anno entro un anno {year}, con codice della copertina {cover}, durata {length}, brani {rows} (prima {before})")
+print(f"trovati {found}/{total}, anno entro un anno {year}, con codice della copertina {cover}, durata {length}, nazioni {country}, brani {rows} (prima {before})")
 problems = [
     text
     for bad, text in [
@@ -71,6 +74,7 @@ problems = [
         (year < total * 0.93, "troppi anni sbagliati"),
         (cover < total * 0.97, "troppi brani senza codice della copertina"),
         (length < total * 0.9, "durate mancanti o sbagliate"),
+        (country < total * 0.95 or not (caruso and caruso[3] or "").startswith("IT"), "nazioni mancanti o sbagliate"),
         (len(wrong) > 2, "lingua o autori presi dall'opera sbagliata"),
         (rows < max(before * 0.95, 30_000_000), "troppo pochi brani"),
         (db.execute("pragma quick_check").fetchone()[0] != "ok", "file rovinato"),

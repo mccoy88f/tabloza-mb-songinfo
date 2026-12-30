@@ -1,7 +1,7 @@
 # tabloza-mb-songinfo
 
 Archivio compatto dei dati liberi di [MusicBrainz](https://musicbrainz.org): dato titolo e artista restituisce titolo e
-artista corretti, anno, durata, lingua, autori e i codici per chiedere la copertina a [Cover Art Archive](https://coverartarchive.org).
+artista corretti, anno, durata, lingua, autori, nazioni delle edizioni e i codici per chiedere la copertina a [Cover Art Archive](https://coverartarchive.org).
 Circa 37 milioni di brani in un solo file SQLite, ricostruito ogni mese da GitHub Actions.
 
 *A compact, monthly SQLite build of the CC0 MusicBrainz core data: song + artist → year, length, language, writers and
