@@ -1,0 +1,17 @@
+{
+  "version": "2026-12-29",
+  "format": 1,
+  "dump": "20261229-002558",
+  "dataDate": "2026-12-29",
+  "songs": 37554329,
+  "license": "CC0-1.0",
+  "file": {
+    "name": "songinfo.sqlite.zst",
+    "bytes": 1112751790,
+    "sha256": "73abb84072b01c3a0a9bd9b3cfefaf4a1a8f081c4f47e4474873aeedd81d2576"
+  },
+  "database": {
+    "bytes": 3473399808,
+    "sha256": "87e4b2b33f931b7604ff213c77053560ef07015ac5250238ade2cbeef18149b0"
+  }
+}
