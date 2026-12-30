@@ -74,9 +74,9 @@ def countries(r):
     codes=[CODE[x] for x in sorted(count,key=lambda x:(x!=home,-count[x],CODE[x]))]
     if home in CODE and home not in count and CODE[home] not in ('XE','XW'): codes.insert(0,CODE[home])
     return *rest,','.join(codes) or None,gid
-# codice della registrazione più pubblicata: solo per i brani usciti almeno due volte, perché non si comprime (16 byte l'uno)
+# codice della registrazione più pubblicata, per tutti: anche un successo può avere una sola uscita («Bellissimissima»)
 M=c.execute('select max(aid) from fin').fetchone()[0]
-for lo in range(0,M+1,M//16+1): cp(f"select aid,tk,nm,ac,y,s1%16777216,s2%16777216,s3%16777216,work,n,len,artist.area,cs,from_hex(replace(gid.gid::varchar,'-','')) from fin left join artist on artist.id=aid left join gid on gid.id=fin.rec and fin.n>=2 where aid>={lo} and aid<{lo+M//16+1} order by aid,tk",'insert into song values(?,?,?,?,?,?,?,?,?,?,?,?,?)',countries)
+for lo in range(0,M+1,M//16+1): cp(f"select aid,tk,nm,ac,y,s1%16777216,s2%16777216,s3%16777216,work,n,len,artist.area,cs,from_hex(replace(gid.gid::varchar,'-','')) from fin left join artist on artist.id=aid left join gid on gid.id=fin.rec where aid>={lo} and aid<{lo+M//16+1} order by aid,tk",'insert into song values(?,?,?,?,?,?,?,?,?,?,?,?,?)',countries)
 cp("select id,from_hex(replace(gid::varchar,'-','')) from release_group where id in (select (s1%16777216)::int from fin union select (s2%16777216)::int from fin union select (s3%16777216)::int from fin) order by id",'insert into rg values(?,?)')
 cp('select id,name from artist_credit where id in (select ac from fin) order by id','insert into ac values(?,?)')
 cp('select k,aid,p from nm order by 1,2','insert into nm values(?,?,?)')
