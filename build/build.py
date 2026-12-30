@@ -5,7 +5,7 @@ Lavora a blocchi: con MEMORY=2GB e THREADS=2 bastano circa 2,2 GB di memoria e 6
 """
 import os, resource, sqlite3, sys, time
 import duckdb
-FORMAT=1  # da alzare quando cambia lo schema: chi legge l'archivio lo controlla
+FORMAT=1  # da alzare quando lo schema cambia e chi legge non lo capirebbe più (una colonna in fondo non conta): chi legge l'archivio lo controlla
 D=os.environ['WORK'].rstrip('/')+'/'; p,dump=sys.argv[1:3]; t0=time.time()
 def log(*a): print(f"{time.time()-t0:6.0f}s",*a,f"[mem {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e6:.1f}GB]",flush=True)
 c=duckdb.connect(D+'work.duckdb'); c.execute(f"set memory_limit='{os.environ.get('MEMORY','2GB')}'; set temp_directory='{D}tmp'; set threads={int(os.environ.get('THREADS',2))}; set preserve_insertion_order=false")
@@ -36,16 +36,16 @@ P('rs',"select t.recording,min(l.dt) dt,min(spot(l.rk,l.dt,l.rg),3) sp,count(*):
 drop('track','medium')
 load('link','c0::int id,c1::int lt'); load('link_type','c0::int id,c1 name'); load('l_recording_work','c0::int link,c1::int recording,c2::int work')
 T('rw',"select l.recording,min(l.work) work from l_recording_work l join link k on k.id=l.link join link_type t on t.id=k.lt and t.name='performance' group by 1"); drop('l_recording_work')
-load('recording','c0::int id,c1 name,c2::int ac')
-P('src',"select r.ac,norm(r.name) tk,r.name nm,s.dt,s.sp,s.n,rw.work from recording r join rs s on s.recording=r.id left join rw on rw.recording=r.id where norm(r.name)<>'' and r.id%@")
+load('recording','c0::int id,c1 name,c2::int ac,c3::int ms')
+P('src',"select r.ac,norm(r.name) tk,r.name nm,s.dt,s.sp,s.n,rw.work,(round(r.ms/1000.0))::int len from recording r join rs s on s.recording=r.id left join rw on rw.recording=r.id where norm(r.name)<>'' and r.id%@")
 drop('recording','rs','rw')
 P('gs',"select g.ac,norm(g.name) tk,min(l.dt) dt,min(spot(l.rk,l.dt,l.rg),3) sp from release_group g join rel l on l.rg=g.id where g.ac%@ group by 1,2"); drop('rel')
-P('a1',"select ac,tk,arg_max(nm,n) nm,min(dt) dt,min(sp[1]) s1,min(sp[2]) s2,min(sp[3]) s3,sum(n)::int n,max(work) work from src where ac%@ group by ac,tk"); drop('src')
-P('one',"""select a.ac,a.tk,a.nm,least(a.dt,g.dt) dt,list_sort(list_distinct(list_filter([a.s1,a.s2,a.s3]||coalesce(g.sp,[]),lambda x: x is not null)))[1:3] sp,a.n,a.work from a1 a left join gs g on g.ac=a.ac and g.tk=a.tk where a.ac%@"""); drop('a1','gs')
+P('a1',"select ac,tk,arg_max(nm,n) nm,min(dt) dt,min(sp[1]) s1,min(sp[2]) s2,min(sp[3]) s3,sum(n)::int n,max(work) work,arg_max(len,n) len from src where ac%@ group by ac,tk"); drop('src')
+P('one',"""select a.ac,a.tk,a.nm,least(a.dt,g.dt) dt,list_sort(list_distinct(list_filter([a.s1,a.s2,a.s3]||coalesce(g.sp,[]),lambda x: x is not null)))[1:3] sp,a.n,a.work,a.len from a1 a left join gs g on g.ac=a.ac and g.tk=a.tk where a.ac%@"""); drop('a1','gs')
 load('artist_credit_name','c0::int ac,c1::int pos,c2::int aid,c3 name'); load('artist_credit','c0::int id,c1 name')
 T('acn',"select ac,aid,count(*) over (partition by ac)::int parts from (select distinct ac,aid from artist_credit_name)")
 # solista prima dei duetti; anno più vecchio fra le versioni della stessa opera dello stesso artista
-P('two',"""select aid,tk,arg_min(nm,(parts>1,-n)) nm,arg_min(ac,(parts>1,-n)) ac,min(dt) dt,min(sp[1]) s1,min(sp[2]) s2,min(sp[3]) s3,max(work) work,sum(n)::int n from one join acn using(ac) where aid%@ group by aid,tk"""); drop('one')
+P('two',"""select aid,tk,arg_min(nm,(parts>1,-n)) nm,arg_min(ac,(parts>1,-n)) ac,min(dt) dt,min(sp[1]) s1,min(sp[2]) s2,min(sp[3]) s3,max(work) work,sum(n)::int n,arg_min(len,(parts>1,-n)) len from one join acn using(ac) where aid%@ group by aid,tk"""); drop('one')
 P('wy',"select aid,work,min(dt) dt from two where work is not null and aid%@ group by 1,2")
 P('fin',"select two.*exclude(dt),(least(two.dt,wy.dt)//10000)::smallint y from two left join wy using(aid,work) where two.aid%@"); drop('two','wy')
 load('artist','c0::int id,c1 name'); load('artist_alias','c0::int artist,c1 name')
@@ -56,13 +56,13 @@ load('l_artist_work','c0::int link,c1::int artist,c2::int work'); load('work_lan
 T('au',"""select work,string_agg(name,', ' order by o,name) names from (select l.work,a.name,min(case t.name when 'composer' then 0 when 'writer' then 1 else 2 end) o from l_artist_work l join link k on k.id=l.link join link_type t on t.id=k.lt and t.name in ('composer','lyricist','writer','librettist') join artist a on a.id=l.artist group by 1,2) group by work""")
 T('la',"select work,string_agg(distinct coalesce(iso1,iso3),',') langs from work_language join language l on l.id=lang group by work")
 if os.path.exists(p): os.remove(p)
-s=sqlite3.connect(p); s.executescript("pragma journal_mode=off; pragma synchronous=off; pragma page_size=8192; create table info(key text primary key,value text) without rowid; create table song(aid int,tk text,title text,ac int,y int,rg int,rg2 int,rg3 int,work int,n int,primary key(aid,tk)) without rowid; create table nm(k text,aid int,p int,primary key(k,aid)) without rowid; create table rg(id integer primary key,gid blob); create table ac(id integer primary key,name text); create table work(id integer primary key,authors text,langs text)")
+s=sqlite3.connect(p); s.executescript("pragma journal_mode=off; pragma synchronous=off; pragma page_size=8192; create table info(key text primary key,value text) without rowid; create table song(aid int,tk text,title text,ac int,y int,rg int,rg2 int,rg3 int,work int,n int,len int,primary key(aid,tk)) without rowid; create table nm(k text,aid int,p int,primary key(k,aid)) without rowid; create table rg(id integer primary key,gid blob); create table ac(id integer primary key,name text); create table work(id integer primary key,authors text,langs text)")
 def cp(q,ins):
     r=c.execute(q)
     while b:=r.fetchmany(50000): s.executemany(ins,b)
     s.commit(); log('scritta',ins.split()[2],round(os.path.getsize(p)/1e9,2),'GB')
 M=c.execute('select max(aid) from fin').fetchone()[0]
-for lo in range(0,M+1,M//16+1): cp(f"select aid,tk,nm,ac,y,s1%16777216,s2%16777216,s3%16777216,work,n from fin where aid>={lo} and aid<{lo+M//16+1} order by aid,tk",'insert into song values(?,?,?,?,?,?,?,?,?,?)')
+for lo in range(0,M+1,M//16+1): cp(f"select aid,tk,nm,ac,y,s1%16777216,s2%16777216,s3%16777216,work,n,len from fin where aid>={lo} and aid<{lo+M//16+1} order by aid,tk",'insert into song values(?,?,?,?,?,?,?,?,?,?,?)')
 cp("select id,from_hex(replace(gid::varchar,'-','')) from release_group where id in (select (s1%16777216)::int from fin union select (s2%16777216)::int from fin union select (s3%16777216)::int from fin) order by id",'insert into rg values(?,?)')
 cp('select id,name from artist_credit where id in (select ac from fin) order by id','insert into ac values(?,?)')
 cp('select k,aid,p from nm order by 1,2','insert into nm values(?,?,?)')

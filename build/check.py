@@ -17,7 +17,7 @@ def norm(s):
 
 def find(title, artist):
     return db.execute(
-        "select s.y,s.rg from nm join song s on s.aid=nm.aid and s.tk=? where nm.k=? order by nm.p,s.n desc limit 1",
+        "select s.y,s.rg,s.len from nm join song s on s.aid=nm.aid and s.tk=? where nm.k=? order by nm.p,s.n desc limit 1",
         (norm(title), " ".join(sorted(norm(artist).split()))),
     ).fetchone()
 
@@ -33,15 +33,17 @@ hits = [(s, find(s[0], s[1])) for s in songs]
 found = sum(h is not None for _, h in hits)
 year = sum(h is not None and h[0] is not None and abs(h[0] - int(s[2])) <= 1 for s, h in hits)
 cover = sum(h is not None and h[1] is not None for _, h in hits)
+length = sum(h is not None and h[2] is not None and 60 <= h[2] <= 900 for _, h in hits)
 total, rows = len(songs), int(info["songs"])
 before = json.load(open(old))["songs"] if os.path.exists(old) else 0
-print(f"trovati {found}/{total}, anno entro un anno {year}, con codice della copertina {cover}, brani {rows} (prima {before})")
+print(f"trovati {found}/{total}, anno entro un anno {year}, con codice della copertina {cover}, durata {length}, brani {rows} (prima {before})")
 problems = [
     text
     for bad, text in [
         (found < total * 0.97, "troppi brani noti mancanti"),
         (year < total * 0.93, "troppi anni sbagliati"),
         (cover < total * 0.97, "troppi brani senza codice della copertina"),
+        (length < total * 0.9, "durate mancanti o sbagliate"),
         (rows < max(before * 0.95, 30_000_000), "troppo pochi brani"),
         (db.execute("pragma quick_check").fetchone()[0] != "ok", "file rovinato"),
         (os.path.getsize(packed) >= 2 << 30, "file oltre il limite di 2 GB di una release"),
