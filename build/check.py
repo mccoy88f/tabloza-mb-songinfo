@@ -43,6 +43,24 @@ def work(title, artist):
     return row or (None, None)
 
 
+# nomi di file senza un formato: titolo, parole dell'artista come nella tabella `who`, artista che deve uscire
+NAMES = [
+    ("stop dimentica", "ferro t", "Tiziano Ferro"),
+    ("diamante", "zucchero", "Zucchero"),
+    ("azzurro", "celentano", "Celentano"),
+    ("albachiara", "rossi v", "Vasco Rossi"),
+    ("la canzone del sole", "battisti", "Lucio Battisti"),
+    ("come mai", "883", "883"),
+    ("felicita", "al bano power romina", "Al Bano"),
+    ("bocca di rosa", "andre de", "De André"),
+]
+
+
+def named(title, artist):
+    row = db.execute("select a.name from who w join song s on s.aid=w.aid and s.tk=? join ac a on a.id=s.ac where w.k=? order by w.alias,s.n desc limit 1", (title, artist)).fetchone()
+    return row and row[0]
+
+
 def sha256(file):
     with open(file, "rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
@@ -61,6 +79,8 @@ for title, artist, lang, author in WORKS:
     if lang not in (langs or "").split(",") or author not in (authors or ""):
         wrong.append(f"{title}: {langs}, {authors}")
 print("opere diverse dall'originale:", wrong or "nessuna")
+lost = [f"{t}: {named(t, a)}" for t, a, who in NAMES if who not in (named(t, a) or "")]
+print("nomi di file non riconosciuti:", lost or "nessuno", "- nomi di artisti noti:", db.execute("select count(*) from who").fetchone()[0])
 country = sum(h is not None and h[3] is not None for _, h in hits)
 caruso = find("Caruso", "Lucio Dalla")
 print("nazioni di Caruso:", caruso and caruso[3])
@@ -78,6 +98,7 @@ problems = [
         (country < total * 0.95 or not (caruso and caruso[3] or "").startswith("IT"), "nazioni mancanti o sbagliate"),
         (mbid < total * 0.97, "troppi brani senza codice MusicBrainz"),
         (len(wrong) > 2, "lingua o autori presi dall'opera sbagliata"),
+        (len(lost) > 1, "nomi di artisti noti mancanti"),
         (rows < max(before * 0.95, 30_000_000), "troppo pochi brani"),
         (db.execute("pragma quick_check").fetchone()[0] != "ok", "file rovinato"),
         (os.path.getsize(packed) >= 2 << 30, "file oltre il limite di 2 GB di una release"),
