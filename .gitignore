@@ -1,0 +1,5 @@
+work/
+*.sqlite
+*.zst
+notes.md
+__pycache__/
