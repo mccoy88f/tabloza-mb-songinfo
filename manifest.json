@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-30.2",
+  "version": "2026-12-30.3",
   "format": 1,
   "dump": "20261230-002619",
   "dataDate": "2026-12-30",
@@ -7,11 +7,11 @@
   "license": "CC0-1.0",
   "file": {
     "name": "songinfo.sqlite.zst",
-    "bytes": 1879916387,
-    "sha256": "ff272bdafa2594393746c6f60ee47f34d833e3cc477d6fdb4ad2871bda4befbf"
+    "bytes": 1916220501,
+    "sha256": "83834a557e9b044037082402548a015fe58b4d86ffe13e176afecd60eec7a94e"
   },
   "database": {
-    "bytes": 4457963520,
-    "sha256": "8a941b7102d1b6b89a0a361e06be0d90aae0d388cd8fbf2eb74eaf18c40a9fe0"
+    "bytes": 4560953344,
+    "sha256": "6699d4f8b2e8de22b2823036d1a9591bfe73caffd842a9dd17366e773de7ae7a"
   }
 }
